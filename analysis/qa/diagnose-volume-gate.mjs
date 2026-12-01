@@ -9,7 +9,7 @@
 //
 // Usage
 //   node analysis/qa/diagnose-volume-gate.mjs [dataDir]
-//     dataDir defaults to data/extended-2026-11-27
+//     dataDir defaults to data/extended-2026-11-30 (the current 14-session window)
 //
 // What it prints
 //   1. cross-source OHLC divergence (finding 3)
@@ -27,7 +27,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const dataDir = process.argv[2] ?? 'data/extended-2026-11-27';
+const dataDir = process.argv[2] ?? 'data/extended-2026-11-30';
 const STAMP = path.basename(dataDir).replace('extended-', '');
 const SYMBOLS = ['AMD', 'MU'];
 const SOURCES = ['webull', 'robinhood'];
