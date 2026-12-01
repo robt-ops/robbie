@@ -1,0 +1,97 @@
+{
+ "artifact": "thor-pine-session-exit-fix-2026-12-01",
+ "generated_at": "2026-12-01T00:00:00Z",
+ "generated_by": "cloud session (Claude Code); local Codex workspace still unreachable",
+ "research_only": true,
+ "trades_placed": "none - no live or paper orders were placed or staged",
+ "promotion_status": "DISABLED - unchanged",
+ "forward_event_counter": "8 / 20 - UNCHANGED (no new data in this change)",
+
+ "what_changed": {
+  "files": [
+   "strategies/thor-3bar-reversal/v1.pine",
+   "strategies/thor-3bar-reversal/v2.pine",
+   "strategies/thor-3bar-reversal/v3.pine"
+  ],
+  "note": "The same four edits were applied identically to all three versions, all-or-nothing per file, by a script that aborts unless each anchor matches exactly once."
+ },
+
+ "change_1_early_close_session_exit": {
+  "type": "BUGFIX",
+  "severity": "HIGH - was a latent correctness bug",
+  "before": "sessionEnd = useSession and na(time(timeframe.period, sessionRTH, \"America/Chicago\")) and not na(time(...)[1])",
+  "after": "sessionEnd = useSession and (leftWindow or (inSessionWindow and regularDayEnd))",
+  "supporting_definitions": {
+   "inSessionWindow": "not na(time(timeframe.period, sessionRTH, \"America/Chicago\"))",
+   "leftWindow": "not inSessionWindow and nz(inSessionWindow[1], false)",
+   "regularDayEnd": "session.islastbar_regular"
+  },
+  "why": "The old rule fired only on the first bar OUTSIDE the 0835-1455 window, which on a normal day is the 1455 CT bar. On a US early close the trading day ends INSIDE the window and runs out of bars, so the rule never fired and an open position was carried across the market shutdown.",
+  "nz_guard": "leftWindow uses nz(inSessionWindow[1], false) because a bool series history is na on the first bar; without the guard the whole expression would be na on bar 0.",
+  "regression_test": {
+   "method": "v1 short-only logic over the committed 14-session AMD/MU window (2026-11-10..2026-11-30, both feeds), run under the old rule and the new rule, comparing signals, trades, exit reasons and P&L exactly",
+   "result": "IDENTICAL on all four source/symbol combinations",
+   "detail": [
+    { "source": "webull",    "symbol": "AMD", "old": "1 trade / 1 signal",  "new": "1 trade / 1 signal",  "verdict": "identical" },
+    { "source": "webull",    "symbol": "MU",  "old": "2 trades / 2 signals", "new": "2 trades / 2 signals", "verdict": "identical" },
+    { "source": "robinhood", "symbol": "AMD", "old": "2 trades / 2 signals", "new": "2 trades / 2 signals", "verdict": "identical" },
+    { "source": "robinhood", "symbol": "MU",  "old": "3 trades / 3 signals", "new": "3 trades / 3 signals", "verdict": "identical" }
+   ],
+   "consequence": "The fix is a verified no-op on all existing data, so no previously reported backtest number is invalidated and nothing needs re-deriving."
+  },
+  "effectiveness_test": {
+   "method": "forced short entry on the final bar of the 2026-11-27 half session (17:55Z), exit logic only, both rules compared",
+   "webull_AMD": {
+    "old_rule": "exit 2026-11-30T14:30Z via stop, held 69 hours, carried across the shutdown",
+    "new_rule": "exit 2026-11-27T17:55Z via sessionClose, same day",
+    "recovered": "$3.74 per share, 69 hours of closed-market gap exposure removed"
+   },
+   "other_three_combinations": "webull MU, robinhood AMD and robinhood MU each hit stop or target inside the 17:55Z bar under BOTH rules, so they never exercised the bug. Reported explicitly rather than counted as successes.",
+   "honest_summary": "1 of 4 combinations exercised the bug and is fixed; the other 3 were never affected."
+  },
+  "verifier": "analysis/qa/verify-session-exit-fix.mjs - runs both directions and prints the comparison",
+  "upcoming_early_closes_to_recheck": ["2026-12-24", "2027-07-02", "2027-11-26"]
+ },
+
+ "change_2_optional_auction_volume_baseline": {
+  "type": "OPT-IN, default OFF",
+  "input": "excludeAuctionVol - \"Exclude Session Last Bar From Vol SMA\"",
+  "default": false,
+  "behaviour_when_off": "reproduces the original volume baseline bar for bar; volSma is ta.sma(volBase, volLen) where volBase == volume on every bar",
+  "behaviour_when_on": "the session's final bar is dropped from the baseline by carrying the previous bar's value forward (var float volBase; volBase := excludeAuctionVol and regularDayEnd ? nz(volBase[1], volume) : volume)",
+  "why_it_exists": "The closing-auction bar is about 10x a typical 5m bar and sits inside a 20-bar SMA for the first 100 minutes of the NEXT session, inflating the baseline and suppressing morning signals. Measured on AMD/MU 5m over Nov 2026: median auction bar 4.19M vs 409k normal on one feed (10.2x) but only 4.5x on another, so the same Min Volume Multiple is a materially stricter gate on one feed than the other.",
+  "guardrail": "The input tooltip and the README both state that enabling it requires re-deriving Min Volume Multiple per data feed and re-running the holdout, friction, rolling, breadth and forward gates. It was shipped default-off precisely so it cannot silently change results.",
+  "why_not_applied_outright": "Turning it on changes the signal rate, and the standing rule is that no configuration is selected without the full gate battery. That battery needs the tuned configuration, which is not reachable from a cloud session."
+ },
+
+ "static_validation": {
+  "tool_added": "analysis/qa/pine-sanity-check.mjs",
+  "what_it_checks": [
+   "//@version tag present and >= 5",
+   "bracket depth tracked ACROSS lines (Pine allows multi-line expressions), flagging a negative depth or an unclosed bracket at EOF",
+   "unbalanced double quote on a line",
+   "identifiers used before they are declared",
+   ":= reassignment with no prior var/varip or = declaration",
+   "duplicate top-level declarations",
+   "tab characters, which Pine rejects for block indentation",
+   "block indentation consistency and trailing whitespace (info level)"
+  ],
+  "result": "v1.pine (272 lines), v2.pine (284 lines), v3.pine (328 lines) - all OK, zero errors, zero notes",
+  "self_test": "The checker was validated in both directions: it reports no errors on the three patched files, and it correctly flags a deliberately broken copy with the 'var float volBase' declaration removed ('volBase reassigned with := but never declared'). An earlier version of the checker produced 6-8 false positives per file by testing bracket balance per line; that was a bug in the checker, not in the Pine, and was fixed by tracking depth across lines.",
+  "limitation": "This is NOT a Pine compiler. It catches hand-patching mistakes; it cannot confirm the files compile on TradingView. A paste-and-save round trip is still required."
+ },
+
+ "what_this_does_not_do": [
+  "Does not advance the forward short-event counter; no new market data was added in this change.",
+  "Does not validate the tuned configuration, which is still unreachable from a cloud session.",
+  "Does not confirm TradingView compilation - only offline static checks were run.",
+  "Does not change the auction-bar volume behaviour by default."
+ ],
+
+ "next_actions": [
+  "Paste v1/v2/v3 into TradingView and confirm they compile and that the Strategy Tester reproduces the prior Overview stats exactly, since the fix is expected to be a no-op.",
+  "Apply the same session-exit fix to the TUNED configuration in the local workspace, then re-run the stability audit; the regression test above says the numbers should not move.",
+  "Decide separately whether to enable excludeAuctionVol, and if so re-derive Min Volume Multiple per feed before re-running the gates.",
+  "Keep promotion disabled until 20 deduplicated short forward events exist and the holdout, severe-friction, rolling and breadth gates all pass."
+ ]
+}

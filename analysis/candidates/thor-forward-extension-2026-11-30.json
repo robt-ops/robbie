@@ -1,0 +1,114 @@
+{
+ "artifact": "thor-forward-extension-2026-11-30",
+ "generated_at": "2026-11-30T21:10:00Z",
+ "generated_by": "cloud session (Claude Code); local Codex workspace still unreachable",
+ "supersedes_data_of": "thor-crosssource-integrity-2026-11-27",
+ "research_only": true,
+ "trades_placed": "none - no live or paper orders were placed or staged",
+ "promotion_status": "DISABLED - unchanged",
+ "forward_event_counter": "8 / 20 - UNCHANGED (see finding_3)",
+
+ "scope_limitation": {
+  "note": "The local workspace is still not reachable, so the TUNED 3-Bar short-only configuration could not be read. Everything scanned here uses the v1.pine BASELINE parameter set and is not a verdict on the lead candidate.",
+  "desktop_commander_checked": "Desktop Commander was tried as an alternative route to the Mac on 2026-11-30 and does NOT reach it: it reports platform linux, isMacOS false, hostname 'vm', kernel 6.18.44-fc-v880 (identical to this container), /Users does not exist, and it sees /home/user/robbie at this session's own commit. It runs inside this same cloud container and grants no access beyond the existing shell. Reaching the Mac workspace requires a Claude Code session running on that machine."
+ },
+
+ "data_refresh": {
+  "pulled_at": "2026-11-30T21:02:28Z",
+  "window": "2026-11-10 .. 2026-11-30, all sessions COMPLETE",
+  "complete_sessions": 14,
+  "bars_per_symbol_per_source": 1056,
+  "symbols": ["AMD", "MU"],
+  "sources": ["webull (RTH)", "robinhood (regular)"],
+  "new_since_thor-crosssource-integrity-2026-11-27": {
+   "2026-11-26": "US market holiday (Thanksgiving) - correctly absent from BOTH feeds, no placeholder bars emitted",
+   "2026-11-27": "COMPLETE half session: 42 bars, 14:30Z-17:55Z, identical bar grid on both feeds",
+   "2026-11-30": "COMPLETE full session: 78 bars, 14:30Z-20:55Z, pulled 2 minutes after the 21:00Z close, identical grid on both feeds"
+  },
+  "session_shape": "12 full sessions of 78 bars, one early close of 42 bars (2026-11-27), one further full session (2026-11-30)"
+ },
+
+ "finding_1_feed_stability_verified_twice": {
+  "severity": "positive - new check",
+  "claim": "Neither feed silently revises historical 5m bars.",
+  "evidence": [
+   "2026-11-30 20:49Z pull: re-pulling 2026-11-20..11-25 returned byte-identical OHLCV to what was committed on 2026-11-27 - 312 overlapping bars per source per symbol, 0 differences.",
+   "2026-11-30 21:02Z pull: re-pulling 2026-11-20..11-30 returned byte-identical OHLCV to the just-committed 13-session files - 1416 overlapping bars across all four source/symbol combinations, 0 differences."
+  ],
+  "implication": "Previously committed extensions can be treated as immutable, so a synchronized four-source window can be assembled incrementally instead of re-pulled whole."
+ },
+
+ "finding_2_early_close_session_exit_bug": {
+  "severity": "HIGH - latent strategy bug, mechanically confirmed",
+  "claim": "The v1.pine session exit is pinned to a fixed clock time and does not fire on an early-close session, so a position still open on the final bar is carried across the market shutdown.",
+  "mechanism": "sessionEnd requires an out-of-session bar immediately following an in-session bar. On a normal day that is the 20:55Z bar. On 2026-11-27 the session ended at 17:55Z and simply ran out of bars, so sessionEnd fired on the 2026-11-30 open instead.",
+  "demonstration": {
+   "method": "forced short entry on the 2026-11-27T17:55:00Z bar, exit logic only, both rules compared",
+   "AMD_webull": {
+    "fixed_2055_rule": "exit 2026-11-30T14:30Z via stop, held 69 hours, crossed session boundary",
+    "last_bar_of_day_rule": "exit 2026-11-27T17:55Z via sessionClose, same day",
+    "cost_of_the_bug": "$3.74 per share, entirely gap risk over a closed market"
+   },
+   "other_three_combinations": "MU webull, AMD robinhood and MU robinhood all hit stop or target within the 17:55Z bar itself, so they closed intraday under either rule. The bug bites only when the position survives the final bar of an early-close session."
+  },
+  "realised_in_this_window": false,
+  "why_not": "The baseline parameter set produced 0 signals on 2026-11-27 on either feed, so no real position was open at that early close. The bug is latent: real and reproducible, not yet realised.",
+  "upcoming_early_closes_to_check": ["2026-12-24", "2027-07-02", "2027-11-26"],
+  "fix": "Trigger the session exit on the last bar of the session instead of a fixed clock time (Pine: session.islastbar; portable: flatten when the next bar belongs to a different calendar day).",
+  "gate_shipped": "analysis/qa/check-early-close-exits.mjs - flags any session whose final bar is not the normal close; exits 1 so it works as a pipeline assertion. Correctly identifies 2026-11-27 as the only early close in the 14-session window."
+ },
+
+ "finding_3_no_new_forward_events": {
+  "severity": "informational",
+  "claim": "Adding the complete 2026-11-27 and 2026-11-30 sessions produced 0 new short signals on either feed for either symbol.",
+  "counter": "8 / 20 - unchanged",
+  "per_session": { "2026-11-27": 0, "2026-11-30": 0 },
+  "consistency": "At volMult 1.25 the measured rate is ~0.33 events per session, so two added sessions are more likely to yield 0 than 1. Two empty sessions are not evidence against the strategy.",
+  "caveat": "The counter could not have been advanced from this session in any case, because the tuned configuration is unreachable. Only the tuned config may advance it."
+ },
+
+ "finding_4_underfill_is_intermittent": {
+  "severity": "HIGH - ongoing, but not uniform across sessions",
+  "claim": "The Robinhood under-fill problem recurs in newly arriving data, but it is intermittent rather than present every session.",
+  "per_session_evidence": {
+   "2026-11-10..11-25": "24 flagged in 1872 matched bars (1.3%)",
+   "2026-11-27": "3 flagged in 84 matched bars (3.6%) - MU 16:20Z 19.6x, MU 16:25Z 8.9x, AMD 16:25Z 10.7x",
+   "2026-11-30": "0 flagged in 156 matched bars - a completely clean session on both symbols"
+  },
+  "cumulative": { "AMD": 12, "MU": 15, "matched_bars_per_symbol": 1056 },
+  "interpretation": "Because a clean session and a 3.6% session sit next to each other, the defect cannot be predicted from the calendar and cannot be assumed absent. The gate must run on EVERY extension rather than once, and its output must be stored per-extension so an audit can tell which bars were excluded.",
+  "sample_size_caution": "Single sessions of 42-78 bars are far too small to support a rate estimate. The per-session figures above are reported as observations, not as a trend."
+ },
+
+ "my_own_bugs_found_and_fixed": [
+  {
+   "bug": "Timestamp format mismatch. Freshly pulled Robinhood bars were tagged with the raw begins_at string (2026-11-27T17:55:00Z) while previously committed bars carried a normalized ISO string (2026-11-27T17:55:00.000Z). Numeric epoch comparisons and day grouping were unaffected, but exact timestamp matching failed silently, which initially made the early-close test report no next bar for Robinhood.",
+   "fix": "Normalize every timestamp through toISOString before use. All exported files were re-verified bar by bar against the strict ISO pattern.",
+   "why_it_matters": "The same mismatch would silently corrupt any join between an old and a new extension."
+  },
+  {
+   "bug": "A Webull pull for the 2026-11-30 session was issued with start_time 1796083200000, which is 2026-12-01T00:00:00Z, a future timestamp. The API returned an empty result array rather than an error.",
+   "fix": "Corrected to 1795996800000 (2026-11-30T00:00:00Z).",
+   "why_it_matters": "An out-of-range start_time yields a silent empty result from this endpoint, not a failure, so a pipeline that does not assert on bar_count would record a session as having no data."
+  }
+ ],
+
+ "artifacts_written": [
+  "data/extended-2026-11-30/AMD-m5-webull-extended-2026-11-30.json",
+  "data/extended-2026-11-30/AMD-m5-robinhood-extended-2026-11-30.json",
+  "data/extended-2026-11-30/MU-m5-webull-extended-2026-11-30.json",
+  "data/extended-2026-11-30/MU-m5-robinhood-extended-2026-11-30.json",
+  "analysis/qa/check-early-close-exits.mjs"
+ ],
+ "artifacts_removed": [
+  "data/extended-2026-11-30/*-partial.json - the 2026-11-30 session is now complete, so the in-progress snapshots are obsolete and were deleted to prevent a stale partial being read as evidence"
+ ],
+
+ "next_actions": [
+  "Apply the early-close session-exit fix to v1/v2/v3 and to the tuned configuration, then re-run the stability audit. The fix changes behaviour only on early-close days, so it is a bug fix and not a tuning change.",
+  "Run analysis/qa/flag-underfilled-bars.mjs and analysis/qa/check-early-close-exits.mjs on every future extension, storing the flagged-timestamp list per extension.",
+  "Add a bar_count assertion to the pull step, since an out-of-range start_time returns an empty array rather than an error.",
+  "Re-run the four-source lead stability audit on the cleaned 14-session window using the TUNED configuration, which requires a session running on the Mac.",
+  "Keep volMult frozen at the tuned value; keep promotion disabled until 20 deduplicated short forward events exist and the holdout, severe-friction, rolling and breadth gates all pass."
+ ]
+}
