@@ -1,0 +1,321 @@
+{
+ "artifact": "thor-forward-test-2026-12-07",
+ "generated_at": "2026-12-08T04:10:00Z",
+ "generated_by": "cloud session (Claude Code)",
+ "baseline": "analysis/candidates/thor-forward-extension-2026-11-30.json",
+ "research_only": true,
+ "trades_placed": "none - read-only bar pulls only; no live or paper orders placed or staged",
+ "promotion_status": "DISABLED - unchanged",
+ "forward_event_counter": "8 / 20 - UNCHANGED (baseline config produced 0 forward events; only the tuned config may advance it)",
+ "configuration": {
+  "strategy": "v1.pine BASELINE, short-only, post-2026-12-01 session-exit rule",
+  "params": {
+   "volMult": 1.25,
+   "minBody": 0.5,
+   "bar3": "strict",
+   "riskATR": 1.25,
+   "tgtATR": 2.0,
+   "beATR": 1.0,
+   "maxBars": 12,
+   "session": "0835-1455 America/Chicago"
+  },
+  "friction": "0.01% commission/side + $0.02 slippage/side, adverse",
+  "frozen": "no parameter was changed after seeing forward data",
+  "symbols": [
+   "AMD",
+   "MU"
+  ],
+  "timeframe": "5m",
+  "sources": [
+   "webull (RTH)",
+   "robinhood (regular)"
+  ]
+ },
+ "data_refresh": {
+  "window": "2026-12-01 .. 2026-12-07",
+  "complete_sessions": 5,
+  "sessions": [
+   "2026-12-01",
+   "2026-12-02",
+   "2026-12-03",
+   "2026-12-04",
+   "2026-12-07"
+  ],
+  "bars_per_symbol_per_source": 390,
+  "shape": "5 full sessions of 78 bars, 14:30Z-20:55Z, identical grid on both feeds",
+  "zero_volume": 0,
+  "interpolated": 0,
+  "early_closes": 0,
+  "continuity": "indicators run over the concatenated Nov 10 - Dec 7 history, trades partitioned by entry date",
+  "underfill_gate_forward": {
+   "AMD": {
+    "matched": 390,
+    "flagged": [
+     "2026-12-04T19:25:00.000Z",
+     "2026-12-07T17:05:00.000Z"
+    ]
+   },
+   "MU": {
+    "matched": 390,
+    "flagged": [
+     "2026-12-04T18:30:00.000Z",
+     "2026-12-07T16:20:00.000Z"
+    ]
+   },
+   "note": "4 Robinhood bars flagged by flag-underfilled-bars.mjs; none sits on or near a candidate signal, so excluding them changes nothing"
+  }
+ },
+ "reproduction_check": "In-sample trades reproduce the prior artifacts exactly: webull AMD 1 (-3.77), webull MU 2 (-9.61), robinhood AMD 2 (-3.91), robinhood MU 3 (+8.01).",
+ "results": {
+  "pooled": {
+   "in_sample": {
+    "trades": 8,
+    "wins": 1,
+    "win_rate": 0.125,
+    "net_usd_per_share": -9.2735,
+    "expectancy_usd_per_share": -1.1592,
+    "net_R": -2.672,
+    "expectancy_R": -0.334,
+    "profit_factor": 0.5701,
+    "max_drawdown_usd_per_share": 12.1417,
+    "max_drawdown_R": 3.232
+   },
+   "forward": {
+    "trades": 0,
+    "wins": 0,
+    "win_rate": null,
+    "net_usd_per_share": 0,
+    "expectancy_usd_per_share": null,
+    "net_R": 0,
+    "expectancy_R": null,
+    "profit_factor": null,
+    "max_drawdown_usd_per_share": 0,
+    "max_drawdown_R": 0
+   }
+  },
+  "dedup": {
+   "in_sample": {
+    "unique_events": 6,
+    "confirmed_on_both_feeds": 2
+   },
+   "forward": {
+    "unique_events": 0,
+    "confirmed_on_both_feeds": 0
+   }
+  },
+  "per_combo": {
+   "webull_AMD": {
+    "in_sample": {
+     "trades": 1,
+     "wins": 0,
+     "win_rate": 0,
+     "net_usd_per_share": -3.7686,
+     "expectancy_usd_per_share": -3.7686,
+     "net_R": -1.04,
+     "expectancy_R": -1.04,
+     "profit_factor": 0,
+     "max_drawdown_usd_per_share": 3.7686,
+     "max_drawdown_R": 1.04
+    },
+    "forward": {
+     "trades": 0,
+     "wins": 0,
+     "win_rate": null,
+     "net_usd_per_share": 0,
+     "expectancy_usd_per_share": null,
+     "net_R": 0,
+     "expectancy_R": null,
+     "profit_factor": null,
+     "max_drawdown_usd_per_share": 0,
+     "max_drawdown_R": 0
+    }
+   },
+   "webull_MU": {
+    "in_sample": {
+     "trades": 2,
+     "wins": 0,
+     "win_rate": 0,
+     "net_usd_per_share": -9.6076,
+     "expectancy_usd_per_share": -4.8038,
+     "net_R": -1.04,
+     "expectancy_R": -0.52,
+     "profit_factor": 0,
+     "max_drawdown_usd_per_share": 9.6076,
+     "max_drawdown_R": 1.04
+    },
+    "forward": {
+     "trades": 0,
+     "wins": 0,
+     "win_rate": null,
+     "net_usd_per_share": 0,
+     "expectancy_usd_per_share": null,
+     "net_R": 0,
+     "expectancy_R": null,
+     "profit_factor": null,
+     "max_drawdown_usd_per_share": 0,
+     "max_drawdown_R": 0
+    }
+   },
+   "robinhood_AMD": {
+    "in_sample": {
+     "trades": 2,
+     "wins": 0,
+     "win_rate": 0,
+     "net_usd_per_share": -3.9097,
+     "expectancy_usd_per_share": -1.9549,
+     "net_R": -1.096,
+     "expectancy_R": -0.548,
+     "profit_factor": 0,
+     "max_drawdown_usd_per_share": 3.9097,
+     "max_drawdown_R": 1.096
+    },
+    "forward": {
+     "trades": 0,
+     "wins": 0,
+     "win_rate": null,
+     "net_usd_per_share": 0,
+     "expectancy_usd_per_share": null,
+     "net_R": 0,
+     "expectancy_R": null,
+     "profit_factor": null,
+     "max_drawdown_usd_per_share": 0,
+     "max_drawdown_R": 0
+    }
+   },
+   "robinhood_MU": {
+    "in_sample": {
+     "trades": 3,
+     "wins": 1,
+     "win_rate": 0.3333,
+     "net_usd_per_share": 8.0124,
+     "expectancy_usd_per_share": 2.6708,
+     "net_R": 0.504,
+     "expectancy_R": 0.168,
+     "profit_factor": 2.8703,
+     "max_drawdown_usd_per_share": 4.284,
+     "max_drawdown_R": 1.073
+    },
+    "forward": {
+     "trades": 0,
+     "wins": 0,
+     "win_rate": null,
+     "net_usd_per_share": 0,
+     "expectancy_usd_per_share": null,
+     "net_R": 0,
+     "expectancy_R": null,
+     "profit_factor": null,
+     "max_drawdown_usd_per_share": 0,
+     "max_drawdown_R": 0
+    }
+   }
+  }
+ },
+ "forward_filter_attrition": {
+  "webull_AMD": {
+   "stages": {
+    "eligible": 390,
+    "bar1 bull": 209,
+    "bar2 higher high": 143,
+    "bar3 bear": 71,
+    "bar3 strict": 29,
+    "body>=50%": 18,
+    "close<EMA50": 11,
+    "vol>1.25xSMA20": 1,
+    "in session": 0,
+    "HTF 15m bearish": 0,
+    "close<VWAP": 0
+   },
+   "fail_only_volume_gate": [
+    {
+     "t": "2026-12-04T15:20:00.000Z",
+     "vol_ratio": 0.59
+    },
+    {
+     "t": "2026-12-07T17:00:00.000Z",
+     "vol_ratio": 0.8
+    }
+   ]
+  },
+  "webull_MU": {
+   "stages": {
+    "eligible": 390,
+    "bar1 bull": 212,
+    "bar2 higher high": 150,
+    "bar3 bear": 72,
+    "bar3 strict": 30,
+    "body>=50%": 20,
+    "close<EMA50": 11,
+    "vol>1.25xSMA20": 1,
+    "in session": 0,
+    "HTF 15m bearish": 0,
+    "close<VWAP": 0
+   },
+   "fail_only_volume_gate": []
+  },
+  "robinhood_AMD": {
+   "stages": {
+    "eligible": 390,
+    "bar1 bull": 207,
+    "bar2 higher high": 141,
+    "bar3 bear": 71,
+    "bar3 strict": 31,
+    "body>=50%": 19,
+    "close<EMA50": 12,
+    "vol>1.25xSMA20": 1,
+    "in session": 0,
+    "HTF 15m bearish": 0,
+    "close<VWAP": 0
+   },
+   "fail_only_volume_gate": [
+    {
+     "t": "2026-12-04T15:20:00.000Z",
+     "vol_ratio": 0.73
+    }
+   ]
+  },
+  "robinhood_MU": {
+   "stages": {
+    "eligible": 390,
+    "bar1 bull": 213,
+    "bar2 higher high": 149,
+    "bar3 bear": 71,
+    "bar3 strict": 29,
+    "body>=50%": 19,
+    "close<EMA50": 10,
+    "vol>1.25xSMA20": 1,
+    "in session": 0,
+    "HTF 15m bearish": 0,
+    "close<VWAP": 0
+   },
+   "fail_only_volume_gate": []
+  }
+ },
+ "finding_1_no_forward_trades": {
+  "claim": "0 short signals on any feed/symbol across the 5 forward sessions, so forward win rate, expectancy and drawdown are undefined (0 trades, 0 drawdown).",
+  "consistency": "In-sample rate was 8 trades over 14 sessions x 2 feeds, ~0.29 per session per feed for AMD+MU combined, i.e. ~1.4 expected per feed in 5 sessions. P(0 | Poisson 1.4) ~ 0.24, so an empty week is unremarkable and is not evidence for or against the pattern."
+ },
+ "finding_2_volume_gate_still_binding": {
+  "claim": "As in the Nov 27 audit, the volume gate does nearly all the filtering: 10-12 candidates per feed/symbol survive pattern+body+EMA, only 1 passes volume, and that one fails the session window. Two AMD setups (Dec 4 15:20Z, Dec 7 17:00Z on Webull; Dec 4 15:20Z on Robinhood) passed every filter except volume, at 0.59-0.80x the 20-bar SMA.",
+  "warning": "These near-misses are reported for context only. Lowering volMult because of them would turn the forward test into in-sample selection; volMult stays frozen."
+ },
+ "finding_3_in_sample_is_already_negative": {
+  "claim": "The comparison baseline is itself weak: pooled in-sample 8 trades, 12.5% win rate, -0.33R expectancy (-$1.16/share), PF 0.57, max drawdown 3.23R. Even a forward week of trades could not have shown 'holding up' against a positive edge, because the baseline config has none on this window."
+ },
+ "what_this_does_not_do": [
+  "Does not test the TUNED short-only configuration, which still lives only on the local Mac workspace.",
+  "Does not advance the 8/20 forward counter.",
+  "Five sessions with zero events support no statistical claim."
+ ],
+ "artifacts_written": [
+  "data/forward-2026-12-07/AMD-m5-webull-forward-2026-12-07.json",
+  "data/forward-2026-12-07/AMD-m5-robinhood-forward-2026-12-07.json",
+  "data/forward-2026-12-07/MU-m5-webull-forward-2026-12-07.json",
+  "data/forward-2026-12-07/MU-m5-robinhood-forward-2026-12-07.json",
+  "analysis/forward/thor-forward-test.mjs"
+ ],
+ "next_actions": [
+  "Re-run node analysis/forward/thor-forward-test.mjs after appending each new week; at the baseline rate ~36 more sessions are needed to accumulate 12 more events.",
+  "Run the same forward window through the TUNED configuration from a Claude Code session on the Mac; only that can advance the counter.",
+  "Re-check the session-exit rule on the 2026-12-24 early close."
+ ]
+}
