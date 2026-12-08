@@ -37,6 +37,7 @@ useBE        = input.bool(true, "Use Break Even Stop",    group=gS)
 useStrictBar3 = input.bool(true,"Strict Bar 3 (close beyond bar 2)", group=gS)
 useSession   = input.bool(true, "RTH Only",               group=gS)
 sessionRTH   = input.session("0835-1455", "Session Central Time", group=gS)
+excludeAuctionVol = input.bool(false, "Exclude Session Last Bar From Vol SMA", group=gS, tooltip="OFF reproduces the original behaviour exactly. ON removes the closing-auction bar from the volume baseline. If you turn this on you must re-derive Min Volume Multiple per data feed and re-run the full validation gates (holdout, friction, rolling, breadth, forward).")
 
 // ---------- Display inputs ----------
 gD = "Display"
@@ -49,13 +50,31 @@ showLabels = input.bool(true, "Show Entry Labels",  group=gD)
 ema    = ta.ema(close, emaLen)
 atr    = ta.atr(atrLen)
 vwap   = ta.vwap(hlc3)
-volSma = ta.sma(volume, volLen)
+// ---- Session window booleans ----
+// Declared here (ahead of the volume baseline) because both the volume baseline
+// and the session-close rule below depend on them.
+inSessionWindow = not na(time(timeframe.period, sessionRTH, "America/Chicago"))
+leftWindow      = not inSessionWindow and nz(inSessionWindow[1], false)
+regularDayEnd   = session.islastbar_regular
+
+// ---- Volume baseline ----
+// The closing-auction bar is about 10x a typical 5m bar and stays inside a 20-bar
+// SMA for the first 100 minutes of the NEXT session, inflating the baseline and
+// suppressing morning signals. Measured on AMD/MU 5m over Nov 2026: median auction
+// bar 4.19M vs 409k for a normal bar on one feed (10.2x) but only 4.5x on another,
+// so the same Min Volume Multiple is a materially stricter gate on one feed than
+// the other. excludeAuctionVol drops the session's final bar from the baseline.
+// OFF by default, which reproduces the original behaviour bar for bar.
+var float volBase = na
+volBase := excludeAuctionVol and regularDayEnd ? nz(volBase[1], volume) : volume
+
+volSma = ta.sma(volBase, volLen)
 volOk  = volume > volSma * volMult
 
 htfClose = request.security(syminfo.tickerid, htfTf, close, lookahead=barmerge.lookahead_off)
 htfEma   = request.security(syminfo.tickerid, htfTf, ta.ema(close, htfEmaLen), lookahead=barmerge.lookahead_off)
 
-inSession = not useSession or not na(time(timeframe.period, sessionRTH, "America/Chicago"))
+inSession = not useSession or inSessionWindow
 flat      = strategy.position_size == 0
 
 canLong  = tradeMode == "Both" or tradeMode == "Long Only"
@@ -149,13 +168,21 @@ if strategy.position_size < 0 and not na(barsInTrade) and barsInTrade >= maxBars
     strategy.close("Short", comment="Time Stop")
 
 // Session close
-sessionEnd = useSession and
-    na(time(timeframe.period, sessionRTH, "America/Chicago")) and
-    not na(time(timeframe.period, sessionRTH, "America/Chicago")[1])
+// BUGFIX 2026-12-01 - early-close carry.
+// The old rule fired only on the first bar OUTSIDE the session window, which on a
+// normal day is the 1455 CT bar. On a US early close (day after Thanksgiving,
+// Christmas Eve, 3 July) the trading day ends INSIDE the window and simply runs out
+// of bars, so the rule never fired and any open position was carried into the next
+// session. Confirmed on 2026-11-27, whose session ended 11:55 CT: a forced AMD short
+// on that final bar was carried 69 hours and stopped out on the 2026-11-30 open,
+// costing $3.74 per share of pure gap risk over a closed market.
+// session.islastbar_regular catches the real end of the regular session. On a normal
+// day both conditions land on the same bar, so normal-day behaviour is unchanged.
+sessionEnd = useSession and (leftWindow or (inSessionWindow and regularDayEnd))
 
 if sessionEnd and strategy.position_size != 0
     strategy.cancel_all()
-    strategy.close_all(comment="Session Close")
+    strategy.close_all(comment="Session Close", immediately=true)
 
 // Reset on trade close
 wasInTrade = strategy.position_size[1] != 0 and strategy.position_size == 0

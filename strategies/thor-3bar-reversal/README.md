@@ -10,6 +10,40 @@ Each `vN.pine` is a self-contained Pine Script v6 strategy. Paste it into Tradin
 | **v2** | Selective | Higher-quality entries, fewer trades, better R:R. | bar 2 close in lower/upper 40%, bar 3 overruns bar 1, ATR floor, 1.5× volume, 1.0/2.5 ATR |
 | **v3** | Trend-Strength | Use trend slope as the quality filter; ride winners further. | EMA + HTF slope required, relaxed bar 3, adaptive target (+1 ATR in strong trend), ATR trailing stop |
 
+## Fixes applied
+
+### 2026-12-01 — early-close session exit (all three versions)
+
+The session-close rule fired only on the first bar **outside** the `0835-1455` window, which on a normal day is the 1455 CT bar. On a US early close the trading day ends *inside* that window and simply runs out of bars, so the rule never fired and any open position was carried into the next session.
+
+Confirmed on **2026-11-27**, whose session ended 11:55 CT. A forced AMD short on that final bar was carried **69 hours** and stopped out on the 2026-11-30 open — **$3.74 per share of pure gap risk** over a closed market.
+
+The rule is now:
+
+```
+sessionEnd = useSession and (leftWindow or (inSessionWindow and regularDayEnd))
+```
+
+`session.islastbar_regular` catches the real end of the regular session. On a normal day both conditions land on the same bar.
+
+**This fix is a verified no-op on existing results.** Running the v1 short-only logic over the committed 14-session AMD/MU window under both rules gives *identical* signals, trades, exit reasons and P&L on all four source/symbol combinations — so no prior backtest number is invalidated. Re-check with:
+
+```bash
+node analysis/qa/verify-session-exit-fix.mjs
+```
+
+**Fill timing (2026-12-08).** The session close uses `strategy.close_all(..., immediately=true)`. Without it, TradingView queues the close on the last bar and fills it at the *next* bar's open, which on a regular-hours-only chart is the next session's open, so the gap risk the fix removes would come straight back. `immediately=true` fills at the close of the bar that triggers the exit, matching `verify-session-exit-fix.mjs`. Entries, stops and targets are unaffected. Confirm in TradingView on an early-close day that the "Session Close" fill lands on the 11:55 CT bar, not the next open.
+
+Next US early closes to re-check against: **2026-12-24, 2027-07-02, 2027-11-26**.
+
+### 2026-12-01 — optional auction-bar volume baseline (all three versions)
+
+New input **"Exclude Session Last Bar From Vol SMA"**, **default OFF** so existing behaviour is reproduced bar for bar.
+
+The closing-auction bar is roughly 10× a typical 5m bar and stays inside a 20-bar SMA for the first 100 minutes of the *next* session, inflating the volume baseline and suppressing morning signals. Measured on AMD/MU 5m over Nov 2026: median auction bar 4.19M vs 409k for a normal bar on one feed (**10.2×**) but only **4.5×** on another — so the same **Min Volume Multiple** is a materially stricter gate on one feed than the other, which biases any cross-feed comparison.
+
+> ⚠️ If you turn this on, **re-derive Min Volume Multiple per data feed** and re-run the full validation gates (holdout, friction stress, rolling, breadth, forward). Enabling it with the old multiple changes the signal rate without re-validation.
+
 ## Reading the chart
 
 Same role colors across all versions — only the title / labels / table change. So you can stack two versions on the same chart and instantly tell them apart.
