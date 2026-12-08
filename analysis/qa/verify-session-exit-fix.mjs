@@ -34,7 +34,9 @@
 // =============================================================
 
 import fs from 'fs';
-const REPO='/home/user/robbie/';
+import { fileURLToPath } from 'url';
+// Repo root resolved from this file's location (analysis/qa/ -> ../../).
+const REPO=fileURLToPath(new URL('../../', import.meta.url));
 const DIR=REPO+'data/extended-2026-11-30/';
 
 const load=(sym,src)=>JSON.parse(fs.readFileSync(DIR+sym+'-m5-'+src+'-extended-2026-11-30.json','utf8'))

@@ -32,6 +32,8 @@ sessionEnd = useSession and (leftWindow or (inSessionWindow and regularDayEnd))
 node analysis/qa/verify-session-exit-fix.mjs
 ```
 
+**Fill timing (2026-12-08).** The session close uses `strategy.close_all(..., immediately=true)`. Without it, TradingView queues the close on the last bar and fills it at the *next* bar's open, which on a regular-hours-only chart is the next session's open, so the gap risk the fix removes would come straight back. `immediately=true` fills at the close of the bar that triggers the exit, matching `verify-session-exit-fix.mjs`. Entries, stops and targets are unaffected. Confirm in TradingView on an early-close day that the "Session Close" fill lands on the 11:55 CT bar, not the next open.
+
 Next US early closes to re-check against: **2026-12-24, 2027-07-02, 2027-11-26**.
 
 ### 2026-12-01 — optional auction-bar volume baseline (all three versions)
