@@ -43,6 +43,22 @@ the file in a later commit does not remove it from git history.
 
 ---
 
+## Prove it works first
+
+`selftest.py` runs the real SOCKS5 and HTTP paths against loopback servers, so
+the protocol code is exercised on your machine's Python before any credential
+or retailer is involved:
+
+```bash
+python3 -B selftest.py
+```
+
+It needs to bind `127.0.0.1` sockets, so it will not run inside a sandbox that
+forbids listening sockets; use a normal shell. On a machine whose Python cannot
+write a bytecode cache, keep the `-B`.
+
+---
+
 ## Build a list
 
 Sticky-session residential — one session per line, which is what keeps a task
