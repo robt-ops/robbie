@@ -1,0 +1,35 @@
+{
+  "_comment": [
+    "Copy to pools.json (gitignored) and edit. Passwords are never stored here:",
+    "each pool names an env var instead. Confirm the username syntax for each",
+    "product in your provider dashboard -- the session keyword and TTL",
+    "parameter differ between an ISP and a residential product."
+  ],
+
+  "pools": [
+    {
+      "name": "cyber-isp",
+      "_note": "Static ISP. No session rotation needed; {index} just keeps lines distinct.",
+      "host": "isp.oxylabs.io",
+      "ports": "8001-8050",
+      "username_template": "customer-USERNAME-cc-us",
+      "password_env": "OXY_ISP_PASS",
+      "count": 50
+    },
+    {
+      "name": "cyber-residential",
+      "_note": "Sticky residential. {session} must be present or every task shares one IP.",
+      "host": "pr.oxylabs.io",
+      "ports": "7777",
+      "username_template": "customer-USERNAME-cc-us-sessid-{session}-sesstime-30",
+      "password_env": "OXY_RESI_PASS",
+      "count": 100,
+      "session_length": 8
+    },
+    {
+      "name": "stellar-webshare",
+      "_note": "Converted from the Webshare dashboard download; no credentials needed here.",
+      "source_file": "webshare-download.txt"
+    }
+  ]
+}

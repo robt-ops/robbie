@@ -1,0 +1,6 @@
+# Generated proxy lists contain credentials in plaintext. Never commit them.
+out/
+*.proxies.txt
+alive.txt
+dead.txt
+pools.json
