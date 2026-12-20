@@ -68,3 +68,10 @@ python3 -m pytest tools/test_oxylabs_web_api.py -q
 ```
 
 53 tests, all against a scripted fake transport — no network, no real key.
+
+## See also
+
+[`OXYLABS_SETUP.md`](OXYLABS_SETUP.md) — which Oxylabs surfaces are configured
+and verified, the endpoint and auth model, why ChatGPT web cannot connect to the
+hosted MCP server, and the two diagnostic traps that make a bad key look like
+something else.
