@@ -4,7 +4,9 @@ Build and verify proxy lists in the `HOST:PORT:USERNAME:PASSWORD` format that
 Cyber AIO and Stellar AIO import, then cull the dead lines before they ever get
 assigned to a task.
 
-Python 3.9+, standard library only. Nothing to install.
+Python 3.9+, standard library only. Nothing to install — including SOCKS5,
+which is implemented directly from RFC 1928/1929 in `socks5.py` rather than
+pulling in PySocks.
 
 ---
 
@@ -93,6 +95,23 @@ python3 build_proxies.py from-config pools.json
 Output lands in `out/<name>.proxies.txt`, ready to paste into each bot's
 proxies tab.
 
+### HTTP or SOCKS5
+
+The four-part format carries no protocol — the bot decides per proxy group —
+so `--scheme socks5` does not change the generated lines. What it does is print
+the matching `check_proxies.py` command, so the checker tests the same protocol
+the bot will use. Pass it on the provider's SOCKS5 port, not the HTTP one.
+
+For tools that want a proxy URL instead (curl, requests, most libraries):
+
+```bash
+python3 build_proxies.py generate ... --scheme socks5 --url-format
+# socks5://customer-ACCT-sessid-ab12cd34:PASS@pr.oxylabs.io:7000
+```
+
+That form is **not** for bot import. The checker reads it back either way and
+picks the protocol up from the prefix.
+
 ---
 
 ## Check a list
@@ -101,21 +120,37 @@ proxies tab.
 python3 check_proxies.py out/cyber-isp.proxies.txt \
   --target https://www.therealretailer.com/ \
   --max-latency 2500 --workers 10
+
+# SOCKS5 pool
+python3 check_proxies.py out/socks-resi.proxies.txt --scheme socks5 \
+  --target https://www.therealretailer.com/
 ```
+
+`--scheme` sets the protocol for lines with no prefix. A `socks5://` or
+`http://` prefix on a line overrides it, so one file can mix both. `socks5h://`
+is accepted as a synonym — this client always hands the hostname to the proxy
+(remote DNS), since resolving locally leaks the lookup past the proxy and can
+reach a different host than the proxy would have.
 
 Writes `alive.txt` (paste-ready) and `dead.txt` (annotated with why) beside the
 input.
 
 It separates two failures that look alike but are not:
 
-- **Proxy failure** — `407`, connection refused, timeout, TLS error. The proxy
-  is the problem. Counted dead.
+- **Proxy failure** — `407`, a non-zero SOCKS5 reply code, connection refused,
+  timeout, TLS error. The proxy is the problem. Counted dead.
 - **Target response** — any HTTP status, `403` included. The proxy carried the
   request and the site answered. Counted alive.
 
 A 403 from a retailer is a *working proxy the site declined*, which is a
 different problem from a broken proxy and wants a different fix. Conflating the
 two is how good proxies get thrown away.
+
+SOCKS5 failures are reported with the RFC 1928 reply text (`connection not
+allowed by ruleset`, `host unreachable`, and so on) instead of a bare failure,
+and credential rejection is called out as the SOCKS5 twin of HTTP 407. Pointing
+`--scheme socks5` at an HTTP port is diagnosed by name rather than reported as a
+timeout, since that mix-up is the most common setup mistake.
 
 The checker forces traffic through the proxy under test: it disables urllib's
 `proxy_bypass()`, which reads `NO_PROXY` and, on macOS and Windows, system
@@ -134,3 +169,5 @@ pools react badly to a hard sweep.
   nothing about what your bot box can reach.
 - Re-check before each drop. Residential pools decay.
 - `--seed` makes session IDs reproducible, for comparing two runs.
+- SOCKS5 needs no proxy-bypass handling at all: the tunnel is built on a raw
+  socket, so there is no library layer that could route a check direct.

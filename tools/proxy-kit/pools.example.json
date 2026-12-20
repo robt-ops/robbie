@@ -27,6 +27,16 @@
       "session_length": 8
     },
     {
+      "name": "cyber-residential-socks",
+      "_note": "Same pool over SOCKS5. Use the provider's SOCKS5 port, and set the proxy group's protocol to SOCKS5 in the bot -- the four-part lines look identical either way.",
+      "host": "pr.oxylabs.io",
+      "ports": "7000",
+      "username_template": "customer-USERNAME-cc-us-sessid-{session}-sesstime-30",
+      "password_env": "OXY_RESI_PASS",
+      "scheme": "socks5",
+      "count": 25
+    },
+    {
       "name": "stellar-webshare",
       "_note": "Converted from the Webshare dashboard download; no credentials needed here.",
       "source_file": "webshare-download.txt"

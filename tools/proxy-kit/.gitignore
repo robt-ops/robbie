@@ -4,3 +4,7 @@ out/
 alive.txt
 dead.txt
 pools.json
+
+# Python bytecode
+__pycache__/
+*.pyc

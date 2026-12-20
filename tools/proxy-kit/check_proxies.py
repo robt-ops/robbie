@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import http.client
 import socket
+import re
 import ssl
 import sys
 import time
@@ -27,6 +29,9 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import socks5
 
 # This script exists to prove a proxy works, so a request must never go
 # direct. urllib's ProxyHandler.proxy_open() consults proxy_bypass(), which
@@ -44,6 +49,11 @@ class Proxy:
     port: int
     user: str | None = None
     password: str | None = None
+    scheme: str = "http"
+
+    @property
+    def is_socks(self) -> bool:
+        return self.scheme == "socks5"
 
     @property
     def url(self) -> str:
@@ -55,7 +65,8 @@ class Proxy:
 
     @property
     def label(self) -> str:
-        return f"{self.host}:{self.port}"
+        tag = "socks5 " if self.is_socks else ""
+        return f"{tag}{self.host}:{self.port}"
 
 
 @dataclass
@@ -68,7 +79,16 @@ class Result:
     error: str | None = None
 
 
-def parse_list(path: Path) -> tuple[list[Proxy], list[str]]:
+SCHEME_PREFIX = re.compile(r"^(?P<scheme>socks5h?|http)://", re.IGNORECASE)
+
+
+def parse_list(path: Path, default_scheme: str = "http") -> tuple[list[Proxy], list[str]]:
+    """Parse HOST:PORT[:USER:PASS], honouring an optional scheme prefix.
+
+    A prefix on the line wins over --scheme, so one file may mix protocols.
+    socks5h:// is accepted as a synonym: this client always sends hostnames
+    to the proxy, so remote DNS is the only behaviour on offer.
+    """
     proxies: list[Proxy] = []
     bad: list[str] = []
 
@@ -76,14 +96,36 @@ def parse_list(path: Path) -> tuple[list[Proxy], list[str]]:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
+
+        scheme = default_scheme
+        match = SCHEME_PREFIX.match(line)
+        if match:
+            found = match.group("scheme").lower()
+            scheme = "socks5" if found.startswith("socks5") else "http"
+            line = line[match.end():]
+
+        # URL form, as build_proxies.py --url-format writes it:
+        # user:pass@host:port -> host:port:user:pass
+        if "@" in line:
+            creds, _, hostport = line.rpartition("@")
+            cred_parts = creds.split(":")
+            hp_parts = hostport.split(":")
+            if len(cred_parts) == 2 and len(hp_parts) == 2:
+                line = f"{hp_parts[0]}:{hp_parts[1]}:{cred_parts[0]}:{cred_parts[1]}"
+            else:
+                bad.append(line)
+                continue
+
         parts = line.split(":")
         try:
             if len(parts) == 4:
                 proxies.append(
-                    Proxy(line, parts[0], int(parts[1]), parts[2], parts[3])
+                    Proxy(line, parts[0], int(parts[1]), parts[2], parts[3], scheme)
                 )
             elif len(parts) == 2:
-                proxies.append(Proxy(line, parts[0], int(parts[1])))
+                proxies.append(
+                    Proxy(line, parts[0], int(parts[1]), scheme=scheme)
+                )
             else:
                 bad.append(line)
         except ValueError:
@@ -111,7 +153,97 @@ def _fetch(
         return resp.status, resp.read(4096)
 
 
+def _fetch_via_socks(
+    proxy: Proxy, url: str, timeout: float, ua: str
+) -> tuple[int, bytes]:
+    """GET url through a SOCKS5 tunnel, layering TLS and HTTP ourselves."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https"):
+        raise ValueError(f"unsupported target scheme {parts.scheme!r}")
+    host = parts.hostname
+    if not host:
+        raise ValueError(f"no host in target URL {url!r}")
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+
+    sock = socks5.connect(
+        proxy_host=proxy.host,
+        proxy_port=proxy.port,
+        dest_host=host,
+        dest_port=port,
+        username=proxy.user,
+        password=proxy.password,
+        timeout=timeout,
+    )
+
+    try:
+        if parts.scheme == "https":
+            context = ssl.create_default_context()
+            sock = context.wrap_socket(sock, server_hostname=host)
+
+        # Hand the live socket to http.client so its parser does the work.
+        # Setting .sock means connect() is never called, so nothing reopens
+        # a direct connection behind our back.
+        netloc = host if parts.port is None else f"{host}:{port}"
+        conn = http.client.HTTPConnection(netloc, timeout=timeout)
+        conn.sock = sock
+        # http.client does not follow redirects, matching the HTTP path.
+        conn.request("GET", path, headers={"User-Agent": ua, "Accept": "*/*"})
+        response = conn.getresponse()
+        status = response.status
+        body = response.read(4096)
+        return status, body
+    finally:
+        try:
+            sock.close()
+        except OSError:
+            pass
+
+
 def check(proxy: Proxy, *, target: str, ip_url: str | None, timeout: float, ua: str) -> Result:
+    if proxy.is_socks:
+        return _check_socks(proxy, target=target, ip_url=ip_url, timeout=timeout, ua=ua)
+    return _check_http(proxy, target=target, ip_url=ip_url, timeout=timeout, ua=ua)
+
+
+def _check_socks(
+    proxy: Proxy, *, target: str, ip_url: str | None, timeout: float, ua: str
+) -> Result:
+    started = time.perf_counter()
+    try:
+        status, _ = _fetch_via_socks(proxy, target, timeout, ua)
+    except socks5.SocksAuthError as exc:
+        # Proxy-level rejection, the SOCKS5 twin of HTTP 407.
+        return Result(proxy, ok=False, error=f"socks5 auth rejected: {exc}")
+    except socks5.SocksError as exc:
+        return Result(proxy, ok=False, error=f"socks5: {exc}")
+    except ssl.SSLError as exc:
+        return Result(proxy, ok=False, error=f"tls: {exc}")
+    except (socket.timeout, TimeoutError):
+        return Result(proxy, ok=False, error="timeout")
+    except OSError as exc:
+        return Result(proxy, ok=False, error=str(exc))
+    except Exception as exc:  # noqa: BLE001 - report, never crash the sweep
+        return Result(proxy, ok=False, error=f"{type(exc).__name__}: {exc}")
+
+    latency = int((time.perf_counter() - started) * 1000)
+    result = Result(proxy, ok=True, status=status, latency_ms=latency)
+
+    if ip_url:
+        try:
+            _, body = _fetch_via_socks(proxy, ip_url, timeout, ua)
+            result.exit_ip = body.decode("utf-8", "replace").strip()[:60]
+        except Exception:  # noqa: BLE001 - exit IP is a nicety, not the verdict
+            result.exit_ip = "?"
+
+    return result
+
+
+def _check_http(
+    proxy: Proxy, *, target: str, ip_url: str | None, timeout: float, ua: str
+) -> Result:
     opener = _opener(proxy)
     started = time.perf_counter()
 
@@ -168,6 +300,14 @@ def main(argv: list[str] | None = None) -> int:
         default="https://api.ipify.org",
         help="echo service for the exit IP; pass '' to skip",
     )
+    parser.add_argument(
+        "--scheme",
+        choices=("http", "socks5"),
+        default="http",
+        help="protocol for lines with no scheme prefix (default http). "
+             "The four-part list format carries no protocol, so set this to "
+             "match the protocol selected in the bot's proxy group.",
+    )
     parser.add_argument("--timeout", type=float, default=15.0)
     parser.add_argument(
         "--workers",
@@ -191,14 +331,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no such list: {list_path}", file=sys.stderr)
         return 1
 
-    proxies, bad = parse_list(list_path)
+    proxies, bad = parse_list(list_path, default_scheme=args.scheme)
     if bad:
         print(f"skipped {len(bad)} malformed line(s)", file=sys.stderr)
     if not proxies:
         print("no proxies to check", file=sys.stderr)
         return 1
 
-    print(f"checking {len(proxies)} proxies against {args.target} "
+    socks_count = sum(1 for p in proxies if p.is_socks)
+    if socks_count and socks_count != len(proxies):
+        mix = f"{socks_count} socks5 + {len(proxies) - socks_count} http"
+    else:
+        mix = "socks5" if socks_count else "http"
+    print(f"checking {len(proxies)} proxies ({mix}) against {args.target} "
           f"({args.workers} at a time, {args.timeout:g}s timeout)\n")
 
     results: list[Result] = []

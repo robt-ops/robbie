@@ -229,6 +229,21 @@ def convert_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
 # output
 # --------------------------------------------------------------------------
 
+def to_url(line: str, scheme: str) -> str:
+    """Rewrite host:port:user:pass as scheme://user:pass@host:port.
+
+    The four-part format is what the bots import; URL form is for tools that
+    take a proxy URL (curl, requests, most libraries).
+    """
+    parts = line.split(":")
+    if len(parts) == 4:
+        host, port, user, password = parts
+        return f"{scheme}://{user}:{password}@{host}:{port}"
+    if len(parts) == 2:
+        return f"{scheme}://{parts[0]}:{parts[1]}"
+    return line
+
+
 def write_pool(out_dir: Path, name: str, lines: list[str]) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{name}.proxies.txt"
@@ -244,6 +259,22 @@ def write_pool(out_dir: Path, name: str, lines: list[str]) -> Path:
 # CLI
 # --------------------------------------------------------------------------
 
+def finish(
+    *, out_dir: Path, name: str, lines: list[str], scheme: str, url_format: bool
+) -> Path:
+    if url_format:
+        lines = [to_url(ln, scheme) for ln in lines]
+    path = write_pool(out_dir, name, lines)
+    print(f"{name}: wrote {len(lines)} proxies -> {path}")
+    # The four-part format carries no protocol, so the bot's proxy group and
+    # the checker both have to be told which one this pool speaks.
+    flag = " --scheme socks5" if scheme == "socks5" else ""
+    print(f"  verify with: python3 check_proxies.py {path}{flag} --target <retailer-url>")
+    if scheme == "socks5" and not url_format:
+        print("  set the proxy group's protocol to SOCKS5 in the bot")
+    return path
+
+
 def cmd_generate(args: argparse.Namespace) -> int:
     password = resolve_password(password_env=args.password_env, pool_name=args.name)
     lines = generate_lines(
@@ -255,8 +286,13 @@ def cmd_generate(args: argparse.Namespace) -> int:
         session_length=args.session_length,
         seed=args.seed,
     )
-    path = write_pool(Path(args.out), args.name, lines)
-    print(f"{args.name}: wrote {len(lines)} proxies -> {path}")
+    finish(
+        out_dir=Path(args.out),
+        name=args.name,
+        lines=lines,
+        scheme=args.scheme,
+        url_format=args.url_format,
+    )
     if "{session}" not in args.username:
         print(
             "  note: username template has no {session} placeholder, so every "
@@ -271,8 +307,13 @@ def cmd_convert(args: argparse.Namespace) -> int:
     if not lines:
         print(f"{args.name}: nothing parseable in {args.infile}", file=sys.stderr)
         return 1
-    path = write_pool(Path(args.out), args.name, lines)
-    print(f"{args.name}: wrote {len(lines)} proxies -> {path}")
+    finish(
+        out_dir=Path(args.out),
+        name=args.name,
+        lines=lines,
+        scheme=args.scheme,
+        url_format=args.url_format,
+    )
     no_auth = [ln for ln in lines if ln.count(":") == 1]
     if no_auth:
         print(f"  note: {len(no_auth)} line(s) carry no username/password")
@@ -327,8 +368,16 @@ def cmd_from_config(args: argparse.Namespace) -> int:
                 print(f"{name}: produced no proxies", file=sys.stderr)
                 failures += 1
                 continue
-            path = write_pool(out_dir, name, lines)
-            print(f"{name}: wrote {len(lines)} proxies -> {path}")
+            scheme = str(pool.get("scheme", "http")).lower()
+            if scheme not in ("http", "socks5"):
+                raise ValueError(f"scheme must be http or socks5, got {scheme!r}")
+            finish(
+                out_dir=out_dir,
+                name=name,
+                lines=lines,
+                scheme=scheme,
+                url_format=bool(pool.get("url_format", False)),
+            )
         except (KeyError, ValueError, OSError, SystemExit) as exc:
             print(f"{name}: {exc}", file=sys.stderr)
             failures += 1
@@ -358,12 +407,38 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--session-length", type=int, default=8)
     g.add_argument("--seed", type=int, help="reproducible session IDs")
     g.add_argument("--out", default="out", help="output directory (default out/)")
+    g.add_argument(
+        "--scheme",
+        choices=("http", "socks5"),
+        default="http",
+        help="protocol this pool speaks; shown in the verify hint and used "
+             "as the URL scheme with --url-format (default http)",
+    )
+    g.add_argument(
+        "--url-format",
+        action="store_true",
+        help="write scheme://user:pass@host:port instead of the four-part "
+             "format; for tools that take a proxy URL, not for bot import",
+    )
     g.set_defaults(func=cmd_generate)
 
     c = sub.add_parser("convert", help="normalize an existing list")
     c.add_argument("--name", required=True)
     c.add_argument("--in", dest="infile", required=True, help="raw list to convert")
     c.add_argument("--out", default="out")
+    c.add_argument(
+        "--scheme",
+        choices=("http", "socks5"),
+        default="http",
+        help="protocol this pool speaks; shown in the verify hint and used "
+             "as the URL scheme with --url-format (default http)",
+    )
+    c.add_argument(
+        "--url-format",
+        action="store_true",
+        help="write scheme://user:pass@host:port instead of the four-part "
+             "format; for tools that take a proxy URL, not for bot import",
+    )
     c.set_defaults(func=cmd_convert)
 
     f = sub.add_parser("from-config", help="build every pool in a JSON config")
