@@ -47,6 +47,7 @@ useBE        = input.bool(true, "Use Break Even Stop",    group=gS)
 useSession   = input.bool(true, "RTH Only",               group=gS)
 sessionRTH   = input.session("0835-1455", "Session Central Time", group=gS)
 excludeAuctionVol = input.bool(false, "Exclude Session Last Bar From Vol SMA", group=gS, tooltip="OFF reproduces the original behaviour exactly. ON removes the closing-auction bar from the volume baseline. If you turn this on you must re-derive Min Volume Multiple per data feed and re-run the full validation gates (holdout, friction, rolling, breadth, forward).")
+requireInSession  = input.bool(true, "Require 3-Bar Pattern Within Session", group=gS, tooltip="ON (default, correct) requires bar1, bar2 and bar3 to belong to the same trading session. OFF restores the original behaviour, in which the lookback could reach into the previous session across the overnight gap. Turning this OFF reintroduces a known defect.")
 
 // v3-specific trend filters
 gT = "Trend Filters (v3)"
@@ -75,6 +76,21 @@ vwap   = ta.vwap(hlc3)
 inSessionWindow = not na(time(timeframe.period, sessionRTH, "America/Chicago"))
 leftWindow      = not inSessionWindow and nz(inSessionWindow[1], false)
 regularDayEnd   = session.islastbar_regular
+
+// ---- 3-bar pattern must sit inside one session ----
+// BUGFIX 2026-12-21 - overnight-gap straddle.
+// The pattern reads bar1=[i-2], bar2=[i-1], bar3=[i]; nothing required all three
+// to belong to the same session. On an early in-session bar the lookback reached
+// into the PREVIOUS trading day, so "bar2 makes a higher high than bar1" and
+// "bar3 closes below bar2's low" described an overnight GAP, not an intraday
+// reversal. Confirmed on AMD 2026-12-08T14:35Z, a cross-source confirmed forward
+// short event on both feeds: bar1 was 2026-12-07T20:55Z, the previous session's
+// closing-auction bar, and bar2 was that morning's opening bar - a 17.7 hour span,
+// most of it a closed market, with bar1's range set by the closing cross.
+// time("D") is the same value for every bar of one session, so comparing it with
+// its own two previous values is exactly the "all three bars in one session" test.
+sessionStamp     = time("D")
+patternInSession = not requireInSession or (sessionStamp == sessionStamp[1] and sessionStamp == sessionStamp[2])
 
 // ---- Volume baseline ----
 // The closing-auction bar is about 10x a typical 5m bar and stays inside a 20-bar
@@ -132,6 +148,7 @@ longSignal = flat and canLong and
     bar1Bear and bar2Lower and bar3Bull and
     bodyFilterOk and
     close > ema and emaSlopeUp and volOk and inSession and
+    patternInSession and
     htfLongOk and
     (not useVWAP or close > vwap)
 
@@ -139,6 +156,7 @@ shortSignal = flat and canShort and
     bar1Bull and bar2Higher and bar3Bear and
     bodyFilterOk and
     close < ema and emaSlopeDn and volOk and inSession and
+    patternInSession and
     htfShortOk and
     (not useVWAP or close < vwap)
 

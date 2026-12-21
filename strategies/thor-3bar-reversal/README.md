@@ -34,6 +34,35 @@ node analysis/qa/verify-session-exit-fix.mjs
 
 Next US early closes to re-check against: **2026-12-24, 2027-07-02, 2027-11-26**.
 
+### 2026-12-21 — 3-bar pattern could straddle the overnight gap (all three versions)
+
+The pattern reads bar1 = `[i-2]`, bar2 = `[i-1]`, bar3 = `[i]`. Nothing required all three to be in the **same session**, so on an early in-session bar the lookback reached into the previous trading day — describing an overnight **gap**, not an intraday reversal.
+
+Caught on **AMD 2026-12-08T14:35Z**, which was a *cross-source confirmed forward short event on both feeds*:
+
+| bar | timestamp | what it actually was |
+|---|---|---|
+| bar1 | 2026-12-07T20:55Z | the **previous** session's closing-auction bar |
+| bar2 | 2026-12-08T14:30Z | that morning's opening bar |
+| bar3 | 2026-12-08T14:35Z | the signal bar |
+
+A **17.7-hour span**, most of it a closed market, with bar1's range set by the closing cross rather than continuous trading.
+
+New input **"Require 3-Bar Pattern Within Session"**, **default ON** (correct):
+
+```
+sessionStamp     = time("D")
+patternInSession = not requireInSession or (sessionStamp == sessionStamp[1] and sessionStamp == sessionStamp[2])
+```
+
+`time("D")` is identical for every bar of one session, so comparing it against its own two previous values *is* the "all three bars in one session" test. Setting the input OFF restores the defect.
+
+> ⚠️ **Unlike the early-close fix, this one changes signal generation.** On the 28-session AMD/MU window it removes exactly one trade per AMD feed — net P&L moves $0.13 and no profit factor changes — but any configuration validated before it should be re-run. Check your tuned config's existing forward events for straddles too: if any straddle, that count is overstated.
+
+```bash
+node analysis/qa/check-session-straddle.mjs
+```
+
 ### 2026-12-01 — optional auction-bar volume baseline (all three versions)
 
 New input **"Exclude Session Last Bar From Vol SMA"**, **default OFF** so existing behaviour is reproduced bar for bar.
