@@ -111,10 +111,19 @@
   "analysis/qa/check-session-straddle.mjs"
  ],
 
+ "merged_work_from_another_session": {
+  "commit": "fa15150, 2026-12-08, session_01WosJiqGxf8yeAGX4z26BkC",
+  "what_it_did": "Changed strategy.close_all(comment=\"Session Close\") to strategy.close_all(comment=\"Session Close\", immediately=true) in all three versions, and made verify-session-exit-fix.mjs resolve the repo root from its own location rather than a hard-coded path.",
+  "why_it_matters": "Without immediately=true, TradingView queues the close on the last bar and fills it at the NEXT bar's open, which on a regular-hours-only chart is the next session's open. The early-close fix would therefore have removed the carry in the offline model while leaving it in a TradingView backtest. This is a necessary complement to the 2026-12-01 fix, not a duplicate of it.",
+  "handling": "Merged, not overridden. The push from this session was rejected as behind; the remote commit was read in full first, then merged with git merge (no rebase, no force-push). The merge was clean: that commit touches the close_all line and the README's early-close section, while this session's change adds an input, the patternInSession definition and the two signal guards.",
+  "post_merge_state": "All three files carry both fixes: immediately=true once, requireInSession input once, and patternInSession in both longSignal and shortSignal."
+ },
+
  "validation_status": {
-  "pine_static_check": "v1.pine (290 lines), v2.pine (302), v3.pine (346) - all OK, zero errors, zero notes",
-  "early_close_fix": "still verifies as a no-op on the 14-session regression window",
-  "note": "Static checks only. A paste-and-save round trip on TradingView is still required to confirm the files compile."
+  "pine_static_check": "v1.pine (290 lines), v2.pine (302), v3.pine (346) - all OK, zero errors, zero notes, re-run after the merge",
+  "early_close_fix": "still verifies as a no-op on the 14-session regression window, and still reports FIXED on webull AMD, after the merge",
+  "straddle_gate": "still reports the 2 straddling signals on the 28-session window",
+  "note": "Static checks only. A paste-and-save round trip on TradingView is still required to confirm the files compile. The other session's note stands: on the next early close, confirm in TradingView that the Session Close fill lands on the 11:55 CT bar and not the next open."
  },
 
  "next_actions": [
