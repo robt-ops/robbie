@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Blocks commits that carry proxy credentials.
+#
+# .gitignore already hides out/, alive.txt, dead.txt and pools.json, but it
+# cannot help if a list is written somewhere else or force-added. This hook
+# inspects staged *content*, so it catches those too.
+#
+# Install:  ln -sf ../../tools/proxy-kit/hooks/pre-commit .git/hooks/pre-commit
+# Bypass (only if you are certain):  git commit --no-verify
+
+set -uo pipefail
+
+fail=0
+
+# A four-part proxy line: host:port:user:pass, alone on its line.
+CRED_LINE='^[A-Za-z0-9][A-Za-z0-9._-]*:[0-9]{1,5}:[^:[:space:]]+:[^:[:space:]]+[[:space:]]*$'
+
+while IFS= read -r file; do
+    [ -z "$file" ] && continue
+    # Only inspect text blobs that still exist in the index.
+    git cat-file -e ":$file" 2>/dev/null || continue
+
+    case "$(basename "$file")" in
+        *.proxies.txt|alive.txt|dead.txt|pools.json)
+            echo "BLOCKED  $file  (proxy list filename)"
+            fail=1
+            continue
+            ;;
+    esac
+
+    if git show ":$file" 2>/dev/null | grep -Eq "$CRED_LINE"; then
+        count=$(git show ":$file" | grep -Ec "$CRED_LINE")
+        echo "BLOCKED  $file  ($count line(s) look like host:port:user:pass)"
+        fail=1
+    fi
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+if [ "$fail" -ne 0 ]; then
+    cat >&2 <<'MSG'
+
+Commit refused: staged content looks like proxy credentials.
+
+Generated proxy lists are secret material -- they contain your provider
+password in plaintext on every line. Unstage them:
+
+    git restore --staged <file>
+
+If a credential was already committed in an earlier commit, rotating the
+password at the provider is the only real remedy; removing the file in a
+later commit does not remove it from history.
+MSG
+    exit 1
+fi
+
+exit 0
