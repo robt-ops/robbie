@@ -1,0 +1,232 @@
+{
+ "artifact": "thor-forward-test-tuned-2026-12-07",
+ "generated_at": "2026-12-08T04:26:11Z",
+ "generated_by": "local Claude Code session on RLTs-MacBook-Pro-2 (Codex workspace), relayed to cloud thread; this repo copy is CONDENSED",
+ "full_file": "/Users/thor/Downloads/thor-forward-test-tuned-2026-12-07.json (47,448 chars, sha256 prefix 60dfc441caf543f0) on the MacBook Pro; contains per-feed stats, every forward/gap trade and the full event list",
+ "research_only": true,
+ "trades_placed": "none",
+ "promotion_status": "DISABLED - unchanged",
+ "config": {
+  "source": "analysis/backtest-tuned-3bar-30s5m.mjs defaults, --direction short (Codex workspace, not in this repo)",
+  "entry": "c[i-2]>o[i-2], h[i-1]>h[i-2], bearish bar body>=45% & range>=0.25*ATR14, lower wick<=30%, close<low[i-1]; EMA50 slope(4)<0 with |slope|/ATR>=0.04; vol>SMA20 (volMult 1.0); close<daily VWAP, |close-VWAP|/ATR<=1.25; 09:30-15:55 ET; or scanner short rank>=7/10",
+  "exit": "stop=max high last 3 bars+0.04*ATR14; target 2R; 16-bar time stop; opposite-signal exit; no BE/trail; cooldown 8 bars; fill at signal-bar close",
+  "friction": "commission % of notional per side: 0.05 normal, 0.10 severe",
+  "windows": {
+   "in_sample": "entry <= 2026-11-24T18:20Z",
+   "gap": "2026-11-24T18:20Z..2026-11-30",
+   "forward": "entry >= 2026-12-01"
+  }
+ },
+ "pooled_feed_copies": {
+  "in_sample_114": {
+   "normal": {
+    "win": 0.614,
+    "pnl_per_share": 547.56,
+    "exp_R": 0.277,
+    "pf": 2.789,
+    "max_dd_R": 12.17
+   },
+   "severe": {
+    "win": 0.614,
+    "pnl_per_share": 475.28,
+    "exp_R": 0.119,
+    "pf": 2.419,
+    "max_dd_R": 15.86
+   }
+  },
+  "forward_27": {
+   "normal": {
+    "win": 0.296,
+    "pnl_per_share": -65.44,
+    "exp_R": -0.556,
+    "pf": 0.417,
+    "max_dd_R": 15.02
+   },
+   "severe": {
+    "win": 0.296,
+    "pnl_per_share": -80.69,
+    "exp_R": -0.666,
+    "pf": 0.346,
+    "max_dd_R": 17.99
+   }
+  }
+ },
+ "forward_by_symbol_severe": {
+  "AMD": {
+   "trades": 15,
+   "win": 0.4,
+   "pnl_per_share": 3.96,
+   "exp_R": -0.475,
+   "pf": 1.109
+  },
+  "MU": {
+   "trades": 12,
+   "win": 0.167,
+   "pnl_per_share": -84.65,
+   "exp_R": -0.905,
+   "pf": 0.027
+  }
+ },
+ "dedup_strict_events": {
+  "in_sample": {
+   "count": 74,
+   "win": 0.608,
+   "severe_exp_R": 0.102,
+   "severe_pf": 2.066
+  },
+  "gap_nov24_nov30": {
+   "count": 6,
+   "severe_exp_R": 0.184,
+   "severe_pf": 1.581
+  },
+  "forward": {
+   "count": 15,
+   "win": 0.267,
+   "normal": {
+    "pnl_per_share": -38.42,
+    "exp_R": -0.615,
+    "pf": 0.378
+   },
+   "severe": {
+    "pnl_per_share": -46.74,
+    "exp_R": -0.728,
+    "pf": 0.313,
+    "max_dd_R": 10.92
+   }
+  }
+ },
+ "forward_events_severe": [
+  [
+   "2026-12-02T14:35Z",
+   "MU",
+   "stop",
+   -12.005
+  ],
+  [
+   "2026-12-02T15:15Z",
+   "AMD",
+   "maxHold",
+   1.449
+  ],
+  [
+   "2026-12-02T15:35Z",
+   "MU",
+   "stop",
+   -6.856
+  ],
+  [
+   "2026-12-03T18:40Z",
+   "AMD (WB only)",
+   "stop",
+   -4.513
+  ],
+  [
+   "2026-12-03T19:05Z",
+   "MU",
+   "stop",
+   -5.814
+  ],
+  [
+   "2026-12-03T19:45Z",
+   "AMD (RH only)",
+   "stop",
+   -3.936
+  ],
+  [
+   "2026-12-04T14:30Z",
+   "AMD",
+   "maxHold",
+   9.983
+  ],
+  [
+   "2026-12-04T14:35Z",
+   "MU",
+   "maxHold",
+   1.181
+  ],
+  [
+   "2026-12-04T17:35Z",
+   "AMD",
+   "stop",
+   -5.19
+  ],
+  [
+   "2026-12-04T20:20Z",
+   "AMD",
+   "target (exit Dec 7 14:30Z)",
+   8.692
+  ],
+  [
+   "2026-12-07T14:30Z",
+   "MU",
+   "maxHold",
+   -14.783
+  ],
+  [
+   "2026-12-07T17:00Z",
+   "AMD (WB only)",
+   "stop",
+   -4.337
+  ],
+  [
+   "2026-12-07T17:55Z",
+   "AMD",
+   "stop",
+   -3.567
+  ],
+  [
+   "2026-12-07T19:45Z",
+   "AMD",
+   "stop",
+   -2.997
+  ],
+  [
+   "2026-12-07T19:45Z",
+   "MU",
+   "stop",
+   -4.048
+  ]
+ ],
+ "counter": {
+  "workspace_as_of_2026-11-24T1820Z": "8 / 20 strict (10 unique-key)",
+  "gap_nov24_nov30_strict": 6,
+  "dec1_to_dec7_strict": 15,
+  "8_plus_dec_only": 23,
+  "cumulative_strict_since_2026-11-19_cutoff": 31,
+  "cumulative_unique_key": 34,
+  "gate20_reached_on_count": true,
+  "but": "forward performance negative and readiness doc records out-of-period breadth FAIL, so count is not the binding gate"
+ },
+ "significance": {
+  "strict_forward_wins": "4 of 15 (26.7%)",
+  "P(<=4 wins of 15 | in-sample win rate 0.608)": 0.0078,
+  "note": "binomial, win-rate only, small n, unadjusted"
+ },
+ "sensitivity_realistic_execution_forward": {
+  "variant": "next-open fill, gap stops, flat EOD",
+  "normal": {
+   "copies": 29,
+   "win": 0.207,
+   "pf": 0.197,
+   "exp_R": -0.756
+  },
+  "severe": {
+   "copies": 29,
+   "win": 0.207,
+   "pf": 0.16,
+   "exp_R": -0.863
+  }
+ },
+ "validation": [
+  "scratch adapter == workspace adapter (RH AMD severe synced: 33 trades, +96.378, PF 2.807)",
+  "workspace forward checker reproduced 8 strict / 10 unique as of Nov 24 18:20Z",
+  "827 overlapping bars per feed vs repo extended-2026-11-30: 0 OHLC and 0 volume diffs"
+ ],
+ "caveats": [
+  "15 events is a small sample",
+  "sim holds overnight; Dec 4 AMD winner is a weekend-gap fill",
+  "R is heavy-tailed where opening-bar stops are very wide (Dec 7 MU risk $74)",
+  "full holdout/rolling stability gate not re-run on extended data"
+ ],
+ "forward_window_note": "The baseline v1 test (thor-forward-test-2026-12-07.json) is a different, untuned config and had 0 forward signals."
+}
