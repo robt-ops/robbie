@@ -1,0 +1,137 @@
+{
+ "artifact": "thor-december-extension-2026-12-21",
+ "generated_at": "2026-12-21T14:30:00Z",
+ "generated_by": "cloud session (Claude Code); local Codex workspace still unreachable",
+ "supersedes_data_of": "thor-forward-extension-2026-11-30",
+ "research_only": true,
+ "trades_placed": "none - no live or paper orders were placed or staged",
+ "promotion_status": "DISABLED - unchanged",
+ "forward_event_counter": "8 / 20 - UNCHANGED (see finding_3 for why the new events do not count)",
+
+ "scope_limitation": {
+  "note": "The local workspace is still unreachable, so the TUNED 3-Bar short-only configuration could not be read. Everything scanned here uses the v1.pine BASELINE parameter set and is not a verdict on the lead candidate.",
+  "desktop_commander": "Checked 2026-11-30 and still true: Desktop Commander runs inside this same cloud container (platform linux, isMacOS false, hostname 'vm', /Users absent), so it is not a route to the Mac."
+ },
+
+ "data_refresh": {
+  "pulled_at": "2026-12-21T14:08:17Z",
+  "note": "2026-12-21 had not opened at pull time (14:08Z, opens 14:30Z), so there is no in-progress session and nothing was held out.",
+  "window": "2026-11-10 .. 2026-12-18, all sessions COMPLETE",
+  "complete_sessions": 28,
+  "bars_per_symbol_per_source": 2148,
+  "new_since_last_artifact": "14 sessions: 2026-12-01..04, 12-07..11, 12-14..18, all 78 bars on both feeds",
+  "early_closes_in_window": ["2026-11-27 (42 bars, ends 17:55Z)"],
+  "bar_count_assertion": "every session is 78 bars except the 2026-11-27 early close; asserted in the merge step after the earlier lesson that an out-of-range start_time returns an empty array rather than an error"
+ },
+
+ "finding_1_feed_stability_third_consecutive_check": {
+  "severity": "positive",
+  "claim": "Neither feed revises historical 5m bars. This is now the third consecutive confirmation.",
+  "checks": [
+   "2026-11-30 20:49Z: 312 overlapping bars, 0 differences",
+   "2026-11-30 21:02Z: 1416 overlapping bars, 0 differences",
+   "2026-12-21 14:08Z: 312 overlapping bars, 0 differences (three weeks later)"
+  ],
+  "implication": "Committed extensions can be treated as immutable, so the window can keep growing incrementally."
+ },
+
+ "finding_2_overnight_gap_straddle": {
+  "severity": "HIGH - correctness bug, FOUND AND FIXED IN THIS CHANGE",
+  "claim": "The 3-bar pattern did not require its three bars to belong to the same session, so on an early in-session bar the lookback reached into the previous trading day and described an overnight GAP rather than an intraday reversal.",
+  "concrete_case": {
+   "signal": "AMD 2026-12-08T14:35:00Z, a CROSS-SOURCE CONFIRMED forward short event on both feeds",
+   "bar1": "2026-12-07T20:55:00Z - the previous session's closing-auction bar",
+   "bar2": "2026-12-08T14:30:00Z - that morning's opening bar",
+   "bar3": "2026-12-08T14:35:00Z",
+   "span_hours": 17.7,
+   "why_it_is_worse_than_it_looks": "bar1 is the closing-auction bar, whose range is set by the closing cross rather than by continuous trading, and most of the 17.7 hours is a closed market."
+  },
+  "prevalence": "2 of 17 raw signals across the 28-session window, both the same AMD timestamp on the two feeds. 12% of raw signals.",
+  "fix_applied": {
+   "input": "requireInSession - \"Require 3-Bar Pattern Within Session\", DEFAULT TRUE (correct). Setting it false restores the original defective behaviour and the tooltip says so.",
+   "pine": "sessionStamp = time(\"D\"); patternInSession = not requireInSession or (sessionStamp == sessionStamp[1] and sessionStamp == sessionStamp[2])",
+   "why_this_form": "time(\"D\") is identical for every bar of one session, so comparing it with its own two previous values is exactly the 'all three bars in one session' test. It does not depend on ta.barssince initialisation, which is na until the first session start is seen.",
+   "applied_to": ["v1.pine", "v2.pine", "v3.pine"],
+   "guards_both_directions": "added to longSignal and shortSignal in all three files"
+  },
+  "measured_impact_on_this_window": {
+   "webull_AMD":    { "guard_off": "4 signals, 4 trades, PF 0.000, net -$7.28",  "guard_on": "3 signals, 3 trades, PF 0.000, net -$7.15" },
+   "webull_MU":     { "guard_off": "3 signals, 3 trades, PF 0.000, net -$14.04", "guard_on": "unchanged" },
+   "robinhood_AMD": { "guard_off": "4 signals, 4 trades, PF 0.000, net -$6.15",  "guard_on": "3 signals, 3 trades, PF 0.000, net -$6.02" },
+   "robinhood_MU":  { "guard_off": "4 signals, 4 trades, PF 1.411, net $3.58",   "guard_on": "unchanged" },
+   "summary": "Removes exactly the one straddling trade per AMD feed. Net P&L moves by $0.13 and no profit factor changes, so the effect on this window is numerically tiny. It is reported as a correctness fix, not as an improvement."
+  },
+  "honest_caveat": "UNLIKE the 2026-12-01 early-close fix, this one DOES change signal generation. It is default-on because leaving a known-defective pattern as the default is worse for research integrity, but any configuration previously validated without it should be re-run. On this window the change is one trade and $0.13; on another window it could be larger.",
+  "gate_shipped": "analysis/qa/check-session-straddle.mjs - detects straddling patterns and prints the guard-off vs guard-on comparison; exits 1 when any are found."
+ },
+
+ "finding_3_first_nonzero_forward_events": {
+  "severity": "notable, but does NOT move the counter",
+  "raw_result": "3 cross-source confirmed forward short events with the guard off: AMD 2026-12-08T14:35Z, AMD 2026-12-08T19:50Z, MU 2026-12-15T19:50Z.",
+  "after_the_straddle_guard": "2 clean cross-source confirmed forward events: AMD 2026-12-08T19:50Z and MU 2026-12-15T19:50Z. The 14:35Z event is the gap artifact from finding_2 and is correctly discarded.",
+  "webull_only": "AMD 2026-12-10T18:25Z fired on Webull but not Robinhood, so it is not cross-source confirmed.",
+  "why_the_counter_does_not_move": "These are BASELINE-configuration events. The 8/20 counter tracks the TUNED configuration's forward events, and the tuned parameter set is unreachable from a cloud session. Baseline events cannot be mapped onto the tuned config's event set, so the counter stays at 8/20. Only a run of the tuned config may advance it.",
+  "rate_reference": {
+   "baseline_signals_per_session": "webull 6 and robinhood 7 signals (AMD+MU, guard on) over 28 sessions = 0.23 per session, in line with the 0.29 measured over 14 sessions",
+   "cross_source_confirmed_rate": "2 clean confirmed events over roughly 18 forward sessions = about 0.11 per session",
+   "implication": "At the baseline's cross-source confirmed rate, 12 further events would take on the order of 100 trading sessions, roughly five months. This is a reference point for the baseline, not a forecast for the tuned config."
+  }
+ },
+
+ "finding_4_baseline_is_losing_on_this_window": {
+  "severity": "caution, small sample",
+  "claim": "With the guard on and severe friction, the baseline short-only configuration produced 13 trades across the four source/symbol combinations with 1 winner.",
+  "detail": [
+   { "source": "webull",    "symbol": "AMD", "trades": 3, "profit_factor": 0.000, "net": -7.15,  "winners": 0 },
+   { "source": "webull",    "symbol": "MU",  "trades": 3, "profit_factor": 0.000, "net": -14.04, "winners": 0 },
+   { "source": "robinhood", "symbol": "AMD", "trades": 3, "profit_factor": 0.000, "net": -6.02,  "winners": 0 },
+   { "source": "robinhood", "symbol": "MU",  "trades": 4, "profit_factor": 1.411, "net": 3.58,   "winners": 1 }
+  ],
+  "interpretation": "Three of four combinations have a profit factor of exactly 0.000, meaning every trade lost. This is the BASELINE parameter set, not the tuned one, so it is not a verdict on the lead candidate. It is recorded because 1 winner in 13 trades is a poor showing for the raw 3-bar short pattern and is worth knowing before any effort is spent widening the baseline.",
+  "sample_size_caution": "13 trades over 28 sessions supports no statistical claim. Reported as an observation."
+ },
+
+ "finding_5_underfill_rate_is_now_measurable": {
+  "severity": "HIGH - ongoing",
+  "claim": "The Robinhood under-fill defect recurs steadily and affects roughly a third of sessions.",
+  "cumulative": { "AMD": 17, "MU": 20, "matched_bars_per_symbol": 2148 },
+  "new_in_december": {
+   "AMD": ["2026-12-04T19:25Z 34.2x", "2026-12-07T17:05Z 23.1x", "2026-12-14T16:30Z 21.0x (89.4bp close divergence)", "2026-12-14T19:30Z 43.4x", "2026-12-18T16:50Z 27.2x"],
+   "MU": ["2026-12-04T18:30Z 24.8x", "2026-12-07T16:20Z 24.0x", "2026-12-14T16:30Z 26.8x (57bp)", "2026-12-18T16:50Z 5.7x (43bp)", "2026-12-18T17:20Z 19.5x"]
+  },
+  "sessions_affected": { "AMD": "9 of 28", "MU": "11 of 28" },
+  "interpretation": "About a third of sessions contain at least one under-filled Robinhood bar, and 2026-12-14T16:30Z and 2026-12-18T16:50Z are flagged on BOTH symbols at once, which points at a feed-side event rather than a per-symbol glitch. The gate must run on every extension and its flagged list must be stored per extension."
+ },
+
+ "artifacts_written": [
+  "data/extended-2026-12-21/AMD-m5-webull-extended-2026-12-21.json",
+  "data/extended-2026-12-21/AMD-m5-robinhood-extended-2026-12-21.json",
+  "data/extended-2026-12-21/MU-m5-webull-extended-2026-12-21.json",
+  "data/extended-2026-12-21/MU-m5-robinhood-extended-2026-12-21.json",
+  "analysis/qa/check-session-straddle.mjs"
+ ],
+
+ "merged_work_from_another_session": {
+  "commit": "fa15150, 2026-12-08, session_01WosJiqGxf8yeAGX4z26BkC",
+  "what_it_did": "Changed strategy.close_all(comment=\"Session Close\") to strategy.close_all(comment=\"Session Close\", immediately=true) in all three versions, and made verify-session-exit-fix.mjs resolve the repo root from its own location rather than a hard-coded path.",
+  "why_it_matters": "Without immediately=true, TradingView queues the close on the last bar and fills it at the NEXT bar's open, which on a regular-hours-only chart is the next session's open. The early-close fix would therefore have removed the carry in the offline model while leaving it in a TradingView backtest. This is a necessary complement to the 2026-12-01 fix, not a duplicate of it.",
+  "handling": "Merged, not overridden. The push from this session was rejected as behind; the remote commit was read in full first, then merged with git merge (no rebase, no force-push). The merge was clean: that commit touches the close_all line and the README's early-close section, while this session's change adds an input, the patternInSession definition and the two signal guards.",
+  "post_merge_state": "All three files carry both fixes: immediately=true once, requireInSession input once, and patternInSession in both longSignal and shortSignal."
+ },
+
+ "validation_status": {
+  "pine_static_check": "v1.pine (290 lines), v2.pine (302), v3.pine (346) - all OK, zero errors, zero notes, re-run after the merge",
+  "early_close_fix": "still verifies as a no-op on the 14-session regression window, and still reports FIXED on webull AMD, after the merge",
+  "straddle_gate": "still reports the 2 straddling signals on the 28-session window",
+  "note": "Static checks only. A paste-and-save round trip on TradingView is still required to confirm the files compile. The other session's note stands: on the next early close, confirm in TradingView that the Session Close fill lands on the 11:55 CT bar and not the next open."
+ },
+
+ "next_actions": [
+  "Paste v1/v2/v3 into TradingView and confirm they compile. Expect the Strategy Tester to differ from your last run by exactly the straddling signals the new guard removes.",
+  "Apply both fixes (early-close exit, within-session pattern) to the TUNED configuration in the local workspace and re-run its gates. The early-close fix should be a no-op; the within-session guard will remove any straddling signals it has.",
+  "Re-check the tuned config's existing 8 forward events for straddles before counting them: if any of them straddle a session boundary, the counter is overstated.",
+  "Run all four QA gates on every future extension: flag-underfilled-bars, check-early-close-exits, check-session-straddle, pine-sanity-check.",
+  "2026-12-24 is the next US early close - the first chance to observe the early-close fix on live data rather than a forced entry.",
+  "Keep volMult frozen; keep promotion disabled until 20 deduplicated short forward events exist and the holdout, severe-friction, rolling and breadth gates all pass."
+ ]
+}
